@@ -1,0 +1,17 @@
+{
+  "liquid_type": "blood",
+  "droplet_volume_mL": 0.05,
+  "droplet_diameter_mm": 4.571,
+  "impact_velocity_m_s": 5.0,
+  "impact_angle_deg": 45,
+  "stain_width_mm": 5.03,
+  "stain_length_mm": 7.01,
+  "stain_area_mm2": 27.69,
+  "predicted_impact_angle_deg": 45.82,
+  "weber_number": 2088.4,
+  "reynolds_number": 6056.3,
+  "estimated_satellite_count": 30,
+  "surface": "drywall",
+  "turbulence_expected": "high",
+  "edge_morphology": "distorted"
+}

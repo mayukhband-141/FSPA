@@ -1,0 +1,82 @@
+analysis:
+  compute_height: true
+  compute_turbulence: true
+  compute_velocity: true
+  compute_viscosity: true
+  identify_liquid: true
+  preprocessing:
+    adaptive_block: 11
+    adaptive_c: 2
+    blur_ksize: 5
+environment:
+  distance_from_wall: null
+  gravity: 9.81
+  surface_type: drywall
+  temperature: 20
+input:
+  image: null
+  scene_images: []
+liquids:
+  blood:
+    color_range_hsv:
+      lower:
+      - 0
+      - 50
+      - 20
+      upper:
+      - 10
+      - 255
+      - 255
+    density: 1060
+    description: Human/animal blood - non-Newtonian, high surface tension
+    surface_tension: 0.058
+    viscosity: 0.004
+  coffee:
+    color_range_hsv:
+      lower:
+      - 10
+      - 30
+      - 20
+      upper:
+      - 30
+      - 255
+      - 255
+    density: 1000
+    description: Coffee - similar to water with lower surface tension
+    surface_tension: 0.055
+    viscosity: 0.0012
+  oil:
+    color_range_hsv: null
+    density: 920
+    description: Cooking oil - high viscosity, low surface tension
+    surface_tension: 0.032
+    viscosity: 0.084
+  paint:
+    color_range_hsv: null
+    density: 1200
+    description: Latex/acrylic paint - very high viscosity, low surface tension
+    surface_tension: 0.025
+    viscosity: 0.8
+  water:
+    color_range_hsv: null
+    density: 998
+    description: Pure water - low viscosity, high surface tension
+    surface_tension: 0.073
+    viscosity: 0.001
+mode: analyze
+output:
+  dir: outputs/
+  save_3d_plot: true
+  save_overlay: true
+  save_report: true
+prediction:
+  droplet_velocity: 5.0
+  droplet_volume: 0.05
+  impact_angle: 45
+  impact_surface: drywall
+  liquid_type: blood
+reconstruction:
+  camera_focal_length_mm: 35
+  origin_search_tolerance: 0.1
+  sensor_width_mm: 36
+  wall_plane: YZ

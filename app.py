@@ -1,82 +1,114 @@
-import cv2
-import numpy as np
 import os
+import sys
+import json
 
-def analyze_droplet(image_path, output_dir):
-    # 1. Load the image
-    img = cv2.imread(image_path)
-    if img is None:
-        print(f"Error: Could not read image from {image_path}")
+from core.loader import load_config, ensure_dirs, list_input_images, save_report
+from analysis.pattern import PatternAnalyzer
+from analysis.droplet import DropletPredictor
+from viz.overlay import draw_analysis_overlay
+from viz.reconstruction import SceneReconstructor
+
+
+def print_header():
+    print("=" * 60)
+    print("  FSPA — Forensic Splatter Pattern Analyzer")
+    print("=" * 60)
+
+
+def analyze_single(cfg, image_path, analyzer):
+    print(f"\n>>> {image_path}")
+    result = analyzer.analyze(image_path)
+
+    if result is None:
+        print("    No splatter pattern detected.")
         return
-    
-    orig_display = img.copy()
-    
-    # 2. Computer Vision Preprocessing
-    # Convert to grayscale and blur slightly to reduce camera noise
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    
-    # Adaptive Thresholding: Turns the image purely Black & White
-    # Adjust the '11' or '2' if your lighting conditions are dark
-    thresh = cv2.adaptiveThreshold(blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, 
-                                   cv2.THRESH_BINARY_INV, 11, 2)
-    
-    # 3. Find the borders (contours) of the splatter
-    contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    
-    if not contours:
-        print("No droplet splatters detected in the image.")
+
+    print(f"    Angle: {result['impact_angle_deg']:.1f} deg  |  "
+          f"Velocity: {result.get('velocity_m_s', '?'):.2f} m/s  |  "
+          f"Height: {result.get('height_of_fall_m', '?'):.2f} m")
+    print(f"    Turbulence: {result['turbulence_index']:.4f}  |  "
+          f"Liquid: {result.get('probable_liquid', '?')}  |  "
+          f"Satellites: {result['num_satellite_stains']}")
+
+    if cfg["output"]["save_overlay"]:
+        base = os.path.basename(image_path)
+        out_img = os.path.join(cfg["output"]["dir"], f"analyzed_{base}")
+        draw_analysis_overlay(image_path, result, out_img)
+
+    if cfg["output"]["save_report"]:
+        report_path = os.path.join(cfg["output"]["dir"], f"report_{base}.json")
+        save_report(result, report_path)
+
+
+def mode_analyze(cfg):
+    image_path = cfg["input"].get("image")
+    analyzer = PatternAnalyzer(cfg)
+    out_dir = cfg["output"]["dir"]
+    ensure_dirs([out_dir])
+
+    if image_path and os.path.exists(image_path):
+        analyze_single(cfg, image_path, analyzer)
         return
-    
-    # Sort by area and grab the largest stain found in the photo
-    main_contour = max(contours, key=cv2.contourArea)
-    
-    # We need at least 5 points to fit a reliable ellipse matrix
-    if len(main_contour) >= 5:
-        # 4. Fit an ellipse over the droplet stain
-        ellipse = cv2.fitEllipse(main_contour)
-        (x, y), (width, length), rotation_angle = ellipse
-        
-        # Avoid division by zero bugs
-        if length == 0: length = 0.001
-        
-        # 5. Core Forensic Physics Equation: θ = arcsin(W / L)
-        # Ensure ratio doesn't exceed 1.0 due to pixel pixelation noise
-        ratio = min(width / length, 1.0)
-        impact_angle_rad = np.arcsin(ratio)
-        impact_angle_deg = np.degrees(impact_angle_rad)
-        
-        # 6. Draw the vector diagnostics onto the image
-        cv2.ellipse(orig_display, ellipse, (0, 255, 0), 2) # Green ellipse border
-        cv2.circle(orig_display, (int(x), int(y)), 4, (0, 0, 255), -1) # Red center axis point
-        
-        # Print results over the image
-        text = f"Calculated Angle: {impact_angle_deg:.1f} deg"
-        cv2.putText(orig_display, text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 0, 0), 2)
-        
-        # Save output image
-        base_name = os.path.basename(image_path)
-        output_path = os.path.join(output_dir, f"analyzed_{base_name}")
-        cv2.imwrite(output_path, orig_display)
-        
-        print(f"\n[SUCCESS] Analyzed: {base_name}")
-        print(f"--> Measured Width: {width:.2f}px | Length: {length:.2f}px")
-        print(f"--> Extracted Impact Angle: {impact_angle_deg:.2f}°")
-        print(f"--> Diagnostic image saved to: {output_path}\n")
-        
+
+    images = list_input_images("inputs")
+    if not images:
+        print("No images found in inputs/")
+        print("Drop a splatter image into the inputs/ folder and run again.")
+        return
+
+    print(f"Found {len(images)} image(s) in inputs/. Processing all...")
+    for img in images:
+        analyze_single(cfg, img, analyzer)
+
+
+def mode_predict(cfg):
+    predictor = DropletPredictor(cfg)
+    print("\n-- Predicting Splatter Pattern --")
+    pattern = predictor.predict()
+
+    for k, v in pattern.items():
+        print(f"  {k.replace('_', ' ').title():<30} {v}")
+
+    out_dir = cfg["output"]["dir"]
+    ensure_dirs([out_dir])
+    report_path = os.path.join(out_dir, "prediction_report.json")
+    save_report(pattern, report_path)
+
+
+def mode_reconstruct(cfg):
+    images = cfg["input"].get("scene_images", [])
+    if not images:
+        images = list_input_images("inputs")
+        if not images:
+            print("No images found in inputs/ for reconstruction.")
+            return
+        images = images[:10]
+
+    if not images:
+        print("No scene images provided. Add paths to config.yaml under input.scene_images")
+        return
+
+    reconstructor = SceneReconstructor(cfg)
+    out_dir = cfg["output"]["dir"]
+    ensure_dirs([out_dir])
+    reconstructor.reconstruct(images)
+
+
+def main():
+    print_header()
+    cfg = load_config()
+    mode = cfg.get("mode", "analyze")
+
+    if mode == "analyze":
+        mode_analyze(cfg)
+    elif mode == "predict":
+        mode_predict(cfg)
+    elif mode == "reconstruct":
+        mode_reconstruct(cfg)
     else:
-        print("The droplet pattern found was too small or distorted to fit a geometric ellipse.")
+        print(f"Unknown mode: {mode}")
+        print("Valid modes: analyze, predict, reconstruct")
+
 
 if __name__ == "__main__":
-    # Define our standard paths
-    INPUT_FILE = "inputs/test_splatter.png"
-    OUTPUT_FOLDER = "outputs"
-    
-    # Create folders automatically if you forgot to make them
-    os.makedirs("inputs", exist_ok=True)
-    os.makedirs(OUTPUT_FOLDER, exist_ok=True)
-    
-    if not os.path.exists(INPUT_FILE):
-        print(f"Setup complete! Please drop a test image into the 'inputs/' folder and rename it to 'test_splatter.png'. Then re-run app.py.")
-    else:
-        analyze_droplet(INPUT_FILE, OUTPUT_FOLDER)
+    main()

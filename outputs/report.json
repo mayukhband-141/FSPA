@@ -1,0 +1,29 @@
+{
+  "image": "inputs/test_splatter.png",
+  "ellipse": {
+    "center": [
+      382.5271911621094,
+      1184.827880859375
+    ],
+    "width": 156.11114501953125,
+    "length": 239.57264709472656,
+    "raw_angle": 131.14796447753906
+  },
+  "impact_angle_deg": 40.664112075666594,
+  "direction_2d": [
+    0.7530128144812492,
+    0.6580058519701993
+  ],
+  "tail_direction": [
+    0.7530128144812491,
+    0.6580058519701992
+  ],
+  "area_px": 27492.5,
+  "turbulence_index": 1.1836,
+  "velocity_m_s": 29.325,
+  "height_of_fall_m": 43.831,
+  "estimated_viscosity_Pas": 0.004,
+  "surface_tension_circularity": 0.6285,
+  "probable_liquid": "blood",
+  "num_satellite_stains": 180
+}
